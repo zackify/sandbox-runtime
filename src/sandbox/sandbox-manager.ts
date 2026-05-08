@@ -531,6 +531,10 @@ function getAllowGitConfig(): boolean {
   return config?.filesystem?.allowGitConfig ?? false
 }
 
+function getDisableMandatoryDenyPaths(): boolean {
+  return config?.filesystem?.disableMandatoryDenyPaths ?? false
+}
+
 function getSeccompConfig(): SeccompConfig | undefined {
   return config?.seccomp
 }
@@ -685,6 +689,7 @@ async function wrapWithSandbox(
         allowGitConfig: getAllowGitConfig(),
         enableWeakerNetworkIsolation: getEnableWeakerNetworkIsolation(),
         binShell,
+        disableMandatoryDenyPaths: getDisableMandatoryDenyPaths(),
       })
 
     case 'linux':
@@ -714,6 +719,7 @@ async function wrapWithSandbox(
         allowGitConfig: getAllowGitConfig(),
         seccompConfig: getSeccompConfig(),
         abortSignal,
+        disableMandatoryDenyPaths: getDisableMandatoryDenyPaths(),
       })
 
     default:
@@ -750,9 +756,10 @@ function updateConfig(newConfig: SandboxRuntimeConfig): void {
 /**
  * Lightweight cleanup to call after each sandboxed command completes.
  *
- * On Linux, bwrap creates empty files on the host filesystem as mount points
- * when protecting non-existent deny paths (e.g. ~/.bashrc, ~/.gitconfig).
- * These persist after bwrap exits. This function removes them.
+ * On Linux, bwrap may create empty files on the host filesystem as mount
+ * points when protecting non-existent deny paths. Non-existent deny paths
+ * are now skipped (see generateFilesystemArgs), but this cleanup is retained
+ * as a safety net for any mount points created by other code paths.
  *
  * Safe to call on any platform — it's a no-op on macOS.
  * Also called automatically by reset() and on process exit as safety nets.
